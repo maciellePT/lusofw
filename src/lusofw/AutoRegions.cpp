@@ -228,6 +228,17 @@ bool AutoRegions::apply_dynamic_region(RegionMap& region_map, const char* reg_na
 void AutoRegions::applyRadioRegulation(NodePrefs& prefs, float freq) {
     if (prefs.radio_manual) return;
 
+#if defined(LUSOFW_NO_RADIO_LIMITS)
+    // Test/export builds (e.g. BLACK SKY): no regional tx-power cap and no EU
+    // duty-cycle airtime factor, whatever the frequency or location. Tx power is
+    // the board maximum (LORA_TX_POWER); af is the stock MeshCore value (1.0).
+    // `set tx` / `set af` still work as usual.
+    (void)freq;
+    prefs.tx_power_dbm = LORA_TX_POWER;
+    prefs.airtime_factor = 1.0f;
+    return;
+#endif
+
     // Per ERC/Rec 70-03: 500 mW e.r.p. (27 dBm) only in 869.4-869.65 MHz;
     // the rest of the 868 band is 25 mW e.r.p. (14 dBm); the 433 band is
     // 10 mW e.r.p. (10 dBm). On an unrecognized frequency in Europe the most

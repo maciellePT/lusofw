@@ -959,7 +959,11 @@ void MyMesh::begin(bool has_display) {
 #ifdef BLE_PIN_CODE // 123456 by default
   if (_prefs.ble_pin == 0) {
 #ifdef DISPLAY_CLASS
+#ifdef BLE_PIN_FIXED
+    if (false) {   // variant asks for the fixed BLE_PIN_CODE even with a display
+#else
     if (has_display && BLE_PIN_CODE == 123456) {
+#endif
       StdRNG rng;
       _active_ble_pin = rng.nextInt(100000, 999999); // random pin each session
     } else {
