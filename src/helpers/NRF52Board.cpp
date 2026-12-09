@@ -415,14 +415,52 @@ static SoftwareTimer gdfu_reset_timer;
 static void gdfu_reset_cb(TimerHandle_t) { enterOTADfu(); }
 #endif
 
+// Dual bootloader (gdfu-...-dual, Black Sky): BLE (OTAFIX) and GFSK radio DFU in one image.
+// GPREGRET 0xA8/0xB1 -> BLE, 0x47 -> GFSK radio.
+#define DFU_MAGIC_GFSK_RESET 0x47
+static SoftwareTimer gdfu_radio_timer;
+static void gdfu_radio_cb(TimerHandle_t) {
+  uint8_t sd_en = 0;
+  sd_softdevice_is_enabled(&sd_en);
+  if (sd_en) {
+    sd_power_gpregret_clr(0, 0xFF);
+    sd_power_gpregret_set(0, DFU_MAGIC_GFSK_RESET);
+  } else {
+    NRF_POWER->GPREGRET = DFU_MAGIC_GFSK_RESET;
+  }
+  NVIC_SystemReset();
+}
+
+static bool bootloaderIsDual(NRF52Board* b) {
+  char v[40];
+  return b->getBootloaderVersion(v, sizeof(v)) && strncmp(v, "gdfu-", 5) == 0 && strstr(v, "-dual") != NULL;
+}
+
+bool NRF52Board::startRadioDFU(char reply[]) {
+  char v[40];
+  if (!getBootloaderVersion(v, sizeof(v)) || strncmp(v, "gdfu-", 5) != 0) return false;
+  // Plain GDFU enters radio DFU with the OTA magic; the dual bootloader needs its own magic.
+  if (strstr(v, "-dual") != NULL) {
+    gdfu_radio_timer.begin(2000, gdfu_radio_cb, NULL, false);
+  } else {
+    gdfu_radio_timer.begin(2000, [](TimerHandle_t) { enterOTADfu(); }, NULL, false);
+  }
+  gdfu_radio_timer.start();  // defer reset so the CLI reply can still go out
+  // target_id the GDFU bootloader beacons (low 32 bits of the BLE MAC)
+  sprintf(reply, "OK: 0x%08lx", (unsigned long)NRF_FICR->DEVICEADDR[0]);
+  return true;
+}
+
 bool NRF52Board::startOTAUpdate(const char *id, char reply[]) {
 #ifdef LUSOFW_OTA_DIRECT
   char bl_ver[32];
-  if (getBootloaderVersion(bl_ver, sizeof(bl_ver)) && strncmp(bl_ver, "gdfu-", 5) == 0) {
+  // Single-transport GDFU has no BLE DFU: go straight to radio. A dual bootloader keeps BLE here.
+  if (getBootloaderVersion(bl_ver, sizeof(bl_ver)) && strncmp(bl_ver, "gdfu-", 5) == 0 && !bootloaderIsDual(this)) {
     // Defer reset so the CLI reply can still go out.
     gdfu_reset_timer.begin(2000, gdfu_reset_cb, NULL, false);
     gdfu_reset_timer.start();
-    strcpy(reply, "OK - rebooting into bootloader");
+    // Reply with the target_id the GDFU bootloader beacons (low 32 bits of the BLE MAC), as upstream.
+    sprintf(reply, "OK: 0x%08lx", (unsigned long)NRF_FICR->DEVICEADDR[0]);
     return true;
   }
 #endif

@@ -1,4 +1,7 @@
 #include <Arduino.h>   // needed for PlatformIO
+#ifdef LUSOFW_GDFU_PROXY
+  #include <helpers/gdfu/GdfuProxy.h>
+#endif
 #include <Mesh.h>
 #include "MyMesh.h"
 
@@ -131,6 +134,42 @@ void setup() {
   #endif
     disp->drawTextCentered(disp->width() / 2, 28, "Loading...");
     disp->endFrame();
+  }
+#endif
+
+#ifdef LUSOFW_GDFU_PROXY
+  // GDFU proxy mode: hold GDFU_PROXY_BTN while powering on / pressing RESET. The companion then
+  // relays firmware from the GDFU app to GDFU repeaters over its own LoRa radio. RESET to leave.
+  bool gdfu_proxy = false;
+  #ifdef GDFU_PROXY_BTN
+  pinMode(GDFU_PROXY_BTN, INPUT_PULLUP);
+  delay(10);
+  gdfu_proxy = digitalRead(GDFU_PROXY_BTN) == LOW;
+  #endif
+  #ifdef GDFU_PROXY_DOUBLE_RESET_MS
+  // Boards without a free button: press RESET, and press it again within the window after the
+  // first boot. A marker in GPREGRET2 (kept across RESET, cleared on power-up) tells them apart.
+  if (NRF_POWER->GPREGRET2 == 0x9D) {
+    gdfu_proxy = true;
+  } else {
+    NRF_POWER->GPREGRET2 = 0x9D;
+    delay(GDFU_PROXY_DOUBLE_RESET_MS);
+  }
+  NRF_POWER->GPREGRET2 = 0;
+  #endif
+  #if defined(GDFU_PROXY_WINDOW_MS) && defined(GDFU_PROXY_BTN)
+  // Boards whose button is also the bootloader button: press it shortly *after* boot instead.
+  for (uint32_t t0 = millis(); !gdfu_proxy && millis() - t0 < GDFU_PROXY_WINDOW_MS; delay(10)) {
+    gdfu_proxy = digitalRead(GDFU_PROXY_BTN) == LOW;
+  }
+  #endif
+  if (gdfu_proxy) {
+    static const GdfuProxyBoardConfig gdfu_cfg = GDFU_PROXY_BOARD_CONFIG;
+  #ifdef DISPLAY_CLASS
+    gdfuProxyRun(gdfu_cfg, disp);
+  #else
+    gdfuProxyRun(gdfu_cfg, NULL);
+  #endif
   }
 #endif
 

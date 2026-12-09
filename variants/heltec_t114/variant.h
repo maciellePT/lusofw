@@ -140,3 +140,16 @@
 #define PIN_TFT_LEDA_CTL        (15)
 #define PIN_TFT_CS              (11)
 #define PIN_TFT_DC              (12)
+// GDFU proxy mode (companion): press the USER button within 3 s after power-on/RESET
+// (holding it *during* RESET enters the bootloader instead).
+// { NSS, RESET, BUSY, DIO1, RXEN, reset delay ms, profile mask (433|868), default profile,
+//   PA gain dB, LED, release string }
+#ifndef GDFU_PROXY_PROFILE
+  #define GDFU_PROXY_PROFILE 1
+#endif
+#define GDFU_PROXY_BTN            PIN_BUTTON1
+#define GDFU_PROXY_WINDOW_MS      3000
+#define GDFU_PROXY_BOARD_CONFIG   { LORA_CS, SX126X_RESET, SX126X_BUSY, SX126X_DIO1, -1, 15, \
+                                    0x03, GDFU_PROXY_PROFILE, 0, LED_BUILTIN, "lusofw-t114-proxy-1.0" }
+
+

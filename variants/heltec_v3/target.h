@@ -25,3 +25,18 @@ extern EnvironmentSensorManager sensors;
 
 bool radio_init();
 mesh::LocalIdentity radio_new_identity();
+
+#ifdef LUSOFW_GDFU_PROXY
+// GDFU proxy mode (companion): press PRG within 3 s after power-on/RESET.
+// (PRG is GPIO0: holding it *during* RESET enters the ESP32 ROM download mode instead.)
+// { NSS, RESET, BUSY, DIO1, RXEN, reset delay ms, profile mask (433|868), default profile,
+//   PA gain dB, LED, release string, SCK, MISO, MOSI }
+  #ifndef GDFU_PROXY_PROFILE
+    #define GDFU_PROXY_PROFILE 2
+  #endif
+  #define GDFU_PROXY_BTN            PIN_USER_BTN
+  #define GDFU_PROXY_WINDOW_MS      3000
+  #define GDFU_PROXY_BOARD_CONFIG   { P_LORA_NSS, 12, P_LORA_BUSY, P_LORA_DIO_1, -1, 15, \
+                                      0x03, GDFU_PROXY_PROFILE, 0, P_LORA_TX_LED, "lusofw-v3-proxy-1.0", \
+                                      P_LORA_SCLK, P_LORA_MISO, P_LORA_MOSI }
+#endif

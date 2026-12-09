@@ -194,4 +194,19 @@ extern "C"
  *        Arduino objects - C++ only
  *----------------------------------------------------------------------------*/
 
+
+#ifdef LUSOFW_GDFU_PROXY
+// GDFU proxy mode (companion). WisBlock has no free user button: press RESET, wait until the
+// board has started (1-2 s, green LED), then press RESET again within 3 s.
+// { NSS, RESET, BUSY, DIO1, RXEN, reset delay ms, profile mask (433|868), default profile,
+//   PA gain dB, LED, release string, SCK, MISO, MOSI }
+  #ifndef GDFU_PROXY_PROFILE
+    #define GDFU_PROXY_PROFILE 2
+  #endif
+  #define GDFU_PROXY_DOUBLE_RESET_MS  3000
+  #define GDFU_PROXY_BOARD_CONFIG   { P_LORA_NSS, P_LORA_RESET, P_LORA_BUSY, P_LORA_DIO_1, -1, 15, \
+                                      0x03, GDFU_PROXY_PROFILE, 0, PIN_LED1, "lusofw-rak4631-proxy-1.0", \
+                                      P_LORA_SCLK, P_LORA_MISO, P_LORA_MOSI }
+#endif
+
 #endif

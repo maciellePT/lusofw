@@ -1,4 +1,7 @@
 #include <Arduino.h>   // needed for PlatformIO
+#ifdef LUSOFW_GDFU_PROXY
+  #include <helpers/gdfu/GdfuProxy.h>
+#endif
 #include <Mesh.h>
 
 #include "MyMesh.h"
@@ -60,6 +63,32 @@ void setup() {
     display.setCursor(0, 0);
     display.print("Please wait...");
     display.endFrame();
+  }
+#endif
+
+#ifdef LUSOFW_GDFU_PROXY
+  // GDFU proxy mode: press GDFU_PROXY_BTN shortly after boot. The repeater then relays firmware
+  // from the GDFU app to GDFU (nRF52) repeaters over its own LoRa radio. RESET to leave.
+  {
+    bool gdfu_proxy = false;
+  #ifdef GDFU_PROXY_BTN
+    pinMode(GDFU_PROXY_BTN, INPUT_PULLUP);
+    delay(10);
+    gdfu_proxy = digitalRead(GDFU_PROXY_BTN) == LOW;
+  #endif
+  #if defined(GDFU_PROXY_WINDOW_MS) && defined(GDFU_PROXY_BTN)
+    for (uint32_t t0 = millis(); !gdfu_proxy && millis() - t0 < GDFU_PROXY_WINDOW_MS; delay(10)) {
+      gdfu_proxy = digitalRead(GDFU_PROXY_BTN) == LOW;
+    }
+  #endif
+    if (gdfu_proxy) {
+      static const GdfuProxyBoardConfig gdfu_cfg = GDFU_PROXY_BOARD_CONFIG;
+  #ifdef DISPLAY_CLASS
+      gdfuProxyRun(gdfu_cfg, &display);
+  #else
+      gdfuProxyRun(gdfu_cfg, NULL);
+  #endif
+    }
   }
 #endif
 

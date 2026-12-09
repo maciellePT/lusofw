@@ -215,6 +215,11 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
       } else {
         strcpy(reply, "ERR: clock cannot go backwards");
       }
+    } else if (memcmp(command, "start gdfu", 10) == 0) {
+      // GFSK radio firmware update (GDFU bootloader); "start ota" stays Bluetooth on a dual bootloader
+      if (!_board->startRadioDFU(reply)) {
+        strcpy(reply, "Error: needs a GDFU bootloader");
+      }
     } else if (memcmp(command, "start ota", 9) == 0) {
       if (!_board->startOTAUpdate(_prefs->node_name, reply)) {
         strcpy(reply, "Error");
