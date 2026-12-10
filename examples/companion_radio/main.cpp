@@ -1,6 +1,9 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+  #include <helpers/gdfu/GdfuProxy.h>
+#endif
 
 #if defined(SIM_PLATFORM) && defined(__EMSCRIPTEN__)
 // Phase 3: true only once setup() has fully finished (set at the very end
@@ -247,6 +250,19 @@ void setup() {
     for (int i = -1; i <= 1; i++)
       disp->fillRect(disp->width() / 2 + i * 3 * dot - dot / 2, disp->height() / 2 - dot / 2, dot, dot);
     disp->endFrame();
+  #endif
+  }
+#endif
+
+#if defined(GDFU_PROXY) && defined(NRF52_PLATFORM)
+  // Settings > System > GDFU proxy restarts into this mode: BLE <-> GFSK bridge for the
+  // GDFU app, until reset. Runs before BLE and the mesh radio start.
+  if (gdfuProxyBootRequested()) {
+    static const GdfuProxyBoardConfig gdfu_cfg = GDFU_PROXY_BOARD_CONFIG;
+  #ifdef DISPLAY_CLASS
+    gdfuProxyRun(gdfu_cfg, disp);
+  #else
+    gdfuProxyRun(gdfu_cfg, NULL);
   #endif
   }
 #endif
