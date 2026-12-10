@@ -149,7 +149,15 @@ void setup() {
   #ifdef GDFU_PROXY_DOUBLE_RESET_MS
   // Boards without a free button: press RESET, and press it again within the window after the
   // first boot. A marker in GPREGRET2 (kept across RESET, cleared on power-up) tells them apart.
-  if (NRF_POWER->GPREGRET2 == 0x9D) {
+  // With NRF52_POWER_MANAGEMENT, board.begin() has already cleared GPREGRET2; its value at
+  // power-on was captured into g_nrf52_shutdown_reason before that.
+  #ifdef NRF52_POWER_MANAGEMENT
+  extern uint8_t g_nrf52_shutdown_reason;
+  const uint8_t gdfu_prev_mark = g_nrf52_shutdown_reason;
+  #else
+  const uint8_t gdfu_prev_mark = NRF_POWER->GPREGRET2;
+  #endif
+  if (gdfu_prev_mark == 0x9D) {
     gdfu_proxy = true;
   } else {
     NRF_POWER->GPREGRET2 = 0x9D;
