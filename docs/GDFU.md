@@ -14,6 +14,7 @@
 |---|---|---|
 | Heltec T114 | `Heltec_t114_companion_radio_ble`, `Heltec_t114_without_display_companion_radio_ble` | RESET, then USER within 3 s |
 | RAK4631 | `RAK_4631_companion_radio_ble` | RESET, wait 1-2 s, then RESET again within 3 s |
+| Seeed Wio Tracker L1 / L1 Pro | `WioTrackerL1_companion_radio_ble` | RESET, then the menu/back button within 3 s |
 | Heltec V3 (ESP32-S3) | `Heltec_v3_companion_radio_ble`, `Heltec_v3_repeater` | RST, then PRG within 3 s |
 
 The default GDFU profile is set per variant. You can override it with `-D GDFU_PROXY_PROFILE=1` (433.175 MHz) or `=2` (864.1 MHz). Exit with RESET; the proxy also returns to the companion after 20 min with no app.
