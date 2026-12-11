@@ -164,6 +164,10 @@ void logEvent(const char* fmt, ...) {
   if (g_log_n < 3) g_log_n++;
 }
 void drawScreen();
+void showStage(const char* stage);
+#if defined(NRF52_PLATFORM)
+extern "C" void flash_nrf5x_flush(void);
+#endif
 const char* pktName(uint8_t t) {
   switch (t) {
     case 2: return "START"; case 4: return "DATA"; case 5: return "ACK"; case 6: return "NACK";
@@ -686,8 +690,18 @@ BLECharacteristic* mkChr(const uint8_t* uuid, uint8_t props, uint16_t maxlen, bo
 
 void bleBegin() {
 #if defined(NRF52_PLATFORM)
+  showStage("3a ble stack");
+  // Write out any flash page still held in the InternalFS cache while the SoftDevice is off.
+  flash_nrf5x_flush();
+#ifdef USE_LFRC
+  // Boards without a 32 kHz crystal (LFRC, e.g. ProMicro / Faketec v3): Bluefruit.begin() right
+  // after boot never returned (proxy start ~1-2 s after RESET); started 3 s later it does, like
+  // the companion, which only starts BLE several seconds after boot. Wait until 5 s after boot.
+  while (millis() < 5000) delay(10);
+#endif
   Bluefruit.configPrphBandwidth(BANDWIDTH_MAX);   // MTU 247
-  Bluefruit.begin(2, 0);
+  bool const ble_ok = Bluefruit.begin(2, 0);
+  showStage(ble_ok ? "3b ble service" : "3b ble service (begin ERR)");
   Bluefruit.setTxPower(4);
   // Use a different Bluetooth address than the companion. Phones cache the GATT table of a
   // bonded device by address: with the companion's address they keep showing its old services
@@ -743,6 +757,7 @@ void bleBegin() {
   publishDiscovery();
 
 #if defined(NRF52_PLATFORM)
+  showStage("3c ble advertising");
   Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
   Bluefruit.Advertising.addService(*s_svc);
   Bluefruit.ScanResponse.addName();
@@ -895,6 +910,7 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
   bleBegin();
   if (!radio_ok) setState(ST_ERROR, E_RADIO);
   g_last_app_ms = millis();
+  showStage("4 loop");
 
   uint32_t last_pub = 0, last_led = 0;
   bool led_on = false;

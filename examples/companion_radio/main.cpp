@@ -1,6 +1,7 @@
 #include <Arduino.h>   // needed for PlatformIO
 #ifdef LUSOFW_GDFU_PROXY
   #include <helpers/gdfu/GdfuProxy.h>
+  extern "C" void flash_nrf5x_flush(void);   // InternalFS write cache (Adafruit nRF52 core)
 #endif
 #include <Mesh.h>
 #include "MyMesh.h"
@@ -156,6 +157,7 @@ void setup() {
     InternalFS.begin();
     if (InternalFS.exists(kDrMark)) {
       InternalFS.remove(kDrMark);
+      flash_nrf5x_flush();   // commit now, while the SoftDevice is still off (see GdfuProxy bleBegin)
       gdfu_proxy = true;
     } else {
       File m = InternalFS.open(kDrMark, FILE_O_WRITE);
@@ -172,6 +174,7 @@ void setup() {
       #endif
       delay(GDFU_PROXY_DOUBLE_RESET_MS);
       InternalFS.remove(kDrMark);
+      flash_nrf5x_flush();
       #ifdef DISPLAY_CLASS
       if (disp) {
         disp->startFrame();
