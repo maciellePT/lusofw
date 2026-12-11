@@ -855,6 +855,17 @@ void drawScreen() {
   g_disp->endFrame();
 }
 
+// Start-up progress on the screen, so a board that stops during init shows where.
+void showStage(const char* stage) {
+  if (!g_disp) return;
+  g_disp->startFrame();
+  g_disp->setTextSize(1);
+  g_disp->setCursor(0, 0);  g_disp->print("GDFU PROXY");
+  g_disp->setCursor(0, 12); g_disp->print("starting:");
+  g_disp->setCursor(0, 24); g_disp->print(stage);
+  g_disp->endFrame();
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- entry point
@@ -862,8 +873,9 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
   g_cfg = &cfg;
   g_disp = disp;
   g_profile = cfg.default_profile;
-  if (cfg.led >= 0) pinMode(cfg.led, OUTPUT);
+  if (cfg.led >= 0) { pinMode(cfg.led, OUTPUT); digitalWrite(cfg.led, HIGH); }   // solid during start-up
 
+  showStage("1/3 settings");
   loadTxPower();
 
 #ifdef SX126X_POWER_EN
@@ -876,8 +888,10 @@ void gdfuProxyRun(const GdfuProxyBoardConfig& cfg, DisplayDriver* disp) {
   pins = { cfg.cs, cfg.reset, cfg.busy, cfg.dio1, cfg.rxen, cfg.reset_delay_ms, cfg.sck, cfg.miso, cfg.mosi };
   static GdfuRadio radio(SPI, pins);
   g_radio = &radio;
+  showStage("2/3 radio");
   bool radio_ok = g_radio->begin(g_profile, g_tx_dbm);
 
+  showStage(radio_ok ? "3/3 bluetooth" : "3/3 bluetooth (radio ERR)");
   bleBegin();
   if (!radio_ok) setState(ST_ERROR, E_RADIO);
   g_last_app_ms = millis();
