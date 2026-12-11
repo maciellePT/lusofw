@@ -94,3 +94,18 @@
 #define SX126X_TXEN               (-1)
 #define SX126X_DIO2_AS_RF_SWITCH  true
 #define SX126X_DIO3_TCXO_VOLTAGE  (1.8f)
+
+#ifdef LUSOFW_GDFU_PROXY
+// GDFU proxy mode (companion) on ProMicro / Faketec (HT-RA62): press RESET, wait until the
+// board has started (1-2 s), then press RESET again within 3 s. (A quick double tap still
+// opens the UF2 bootloader.)
+// { NSS, RESET, BUSY, DIO1, RXEN, reset delay ms, profile mask (433|868), default profile,
+//   PA gain dB, LED, release string, SCK, MISO, MOSI }
+  #ifndef GDFU_PROXY_PROFILE
+    #define GDFU_PROXY_PROFILE 2
+  #endif
+  #define GDFU_PROXY_DOUBLE_RESET_MS  3000
+  #define GDFU_PROXY_BOARD_CONFIG   { P_LORA_NSS, P_LORA_RESET, P_LORA_BUSY, P_LORA_DIO_1, SX126X_RXEN, 15, \
+                                      0x03, GDFU_PROXY_PROFILE, 0, PIN_LED, "lusofw-promicro-proxy-1.0", \
+                                      P_LORA_SCLK, P_LORA_MISO, P_LORA_MOSI }
+#endif
