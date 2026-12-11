@@ -161,7 +161,24 @@ void setup() {
     gdfu_proxy = true;
   } else {
     NRF_POWER->GPREGRET2 = 0x9D;
+    #ifdef DISPLAY_CLASS
+    // Say it on the screen: without this the window just looks like a slow "Loading...".
+    if (disp) {
+      disp->startFrame();
+      disp->drawTextCentered(disp->width() / 2, 16, "Loading...");
+      disp->drawTextCentered(disp->width() / 2, 40, "RESET now:");
+      disp->drawTextCentered(disp->width() / 2, 52, "GDFU proxy");
+      disp->endFrame();
+    }
+    #endif
     delay(GDFU_PROXY_DOUBLE_RESET_MS);
+    #ifdef DISPLAY_CLASS
+    if (disp) {
+      disp->startFrame();
+      disp->drawTextCentered(disp->width() / 2, 28, "Loading...");
+      disp->endFrame();
+    }
+    #endif
   }
   NRF_POWER->GPREGRET2 = 0;
   #endif
