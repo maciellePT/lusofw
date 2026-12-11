@@ -148,39 +148,39 @@ void setup() {
   #endif
   #ifdef GDFU_PROXY_DOUBLE_RESET_MS
   // Boards without a free button: press RESET, and press it again within the window after the
-  // first boot. A marker in GPREGRET2 (kept across RESET, cleared on power-up) tells them apart.
-  // With NRF52_POWER_MANAGEMENT, board.begin() has already cleared GPREGRET2; its value at
-  // power-on was captured into g_nrf52_shutdown_reason before that.
-  #ifdef NRF52_POWER_MANAGEMENT
-  extern uint8_t g_nrf52_shutdown_reason;
-  const uint8_t gdfu_prev_mark = g_nrf52_shutdown_reason;
-  #else
-  const uint8_t gdfu_prev_mark = NRF_POWER->GPREGRET2;
-  #endif
-  if (gdfu_prev_mark == 0x9D) {
-    gdfu_proxy = true;
-  } else {
-    NRF_POWER->GPREGRET2 = 0x9D;
-    #ifdef DISPLAY_CLASS
-    // Say it on the screen: without this the window just looks like a slow "Loading...".
-    if (disp) {
-      disp->startFrame();
-      disp->drawTextCentered(disp->width() / 2, 16, "Loading...");
-      disp->drawTextCentered(disp->width() / 2, 40, "RESET now:");
-      disp->drawTextCentered(disp->width() / 2, 52, "GDFU proxy");
-      disp->endFrame();
+  // first boot. The marker is a tiny file in flash: a pin reset clears GPREGRET/GPREGRET2 on the
+  // nRF52840 (only a soft reset keeps them), so a retained register can't carry it across RESET.
+  // (Powering off and on within the window also counts.)
+  {
+    static const char kDrMark[] = "/gdfu_dr";
+    InternalFS.begin();
+    if (InternalFS.exists(kDrMark)) {
+      InternalFS.remove(kDrMark);
+      gdfu_proxy = true;
+    } else {
+      File m = InternalFS.open(kDrMark, FILE_O_WRITE);
+      if (m) { m.write((const uint8_t*)"1", 1); m.close(); }
+      #ifdef DISPLAY_CLASS
+      // Say it on the screen: without this the window just looks like a slow "Loading...".
+      if (disp) {
+        disp->startFrame();
+        disp->drawTextCentered(disp->width() / 2, 16, "Loading...");
+        disp->drawTextCentered(disp->width() / 2, 40, "RESET now:");
+        disp->drawTextCentered(disp->width() / 2, 52, "GDFU proxy");
+        disp->endFrame();
+      }
+      #endif
+      delay(GDFU_PROXY_DOUBLE_RESET_MS);
+      InternalFS.remove(kDrMark);
+      #ifdef DISPLAY_CLASS
+      if (disp) {
+        disp->startFrame();
+        disp->drawTextCentered(disp->width() / 2, 28, "Loading...");
+        disp->endFrame();
+      }
+      #endif
     }
-    #endif
-    delay(GDFU_PROXY_DOUBLE_RESET_MS);
-    #ifdef DISPLAY_CLASS
-    if (disp) {
-      disp->startFrame();
-      disp->drawTextCentered(disp->width() / 2, 28, "Loading...");
-      disp->endFrame();
-    }
-    #endif
   }
-  NRF_POWER->GPREGRET2 = 0;
   #endif
   #if defined(GDFU_PROXY_WINDOW_MS) && defined(GDFU_PROXY_BTN)
   // Boards whose button is also the bootloader button: press it shortly *after* boot instead.
