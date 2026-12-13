@@ -107,6 +107,22 @@ void setup() {
   }
 #endif
 
+#ifdef GDFU_TEST_CRASH_MS
+  // TEST BUILD ONLY: crash on every boot, before the version-change reboot (which would
+  // confirm the firmware), to check that a firmware that came by radio rolls back.
+  Serial.printf("GDFU TEST: crashing in %d ms\n", GDFU_TEST_CRASH_MS);
+  #ifdef DISPLAY_CLASS
+  display.startFrame();
+  display.setCursor(0, 0);  display.print("TESTE GDFU");
+  display.setCursor(0, 12); display.print("vai bloquear...");
+  display.setCursor(0, 24); display.print("deve voltar a");
+  display.setCursor(0, 36); display.print("versao anterior");
+  display.endFrame();
+  #endif
+  delay(GDFU_TEST_CRASH_MS);
+  abort();
+#endif
+
   if (!radio_init()) {
     MESH_DEBUG_PRINTLN("Radio init failed!");
     halt();
