@@ -157,6 +157,7 @@ public:
   bool startOTAUpdate(const char* id, char reply[]) override;
 #ifdef LUSOFW_GDFU_TARGET
   bool startRadioDFU(char reply[]) override;   // GDFU radio update (helpers/gdfu/GdfuTarget)
+  bool radioDFUStatus(char reply[]) override;
 #endif
 
   void setInhibitSleep(bool inhibit) {

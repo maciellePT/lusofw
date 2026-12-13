@@ -50,12 +50,20 @@ bool ESP32Board::startOTAUpdate(const char* id, char reply[]) {
 
 // "start gdfu": reboot into the GDFU radio update target (no bootloader change on ESP32).
 bool ESP32Board::startRadioDFU(char reply[]) {
+  // This firmware answers commands, so it works: confirm it before the reboot, or a firmware
+  // that came by radio less than a minute ago would roll back.
+  gdfuTargetConfirmNow();
   gdfuTargetArm();
   static TimerHandle_t t = xTimerCreate("gdfu", pdMS_TO_TICKS(2000), pdFALSE, NULL,
                                         [](TimerHandle_t) { esp_restart(); });
   if (!t) return false;
   xTimerStart(t, 0);   // deferred, so the CLI reply still goes out over LoRa
   sprintf(reply, "OK: 0x%08lx", (unsigned long)gdfuTargetId());
+  return true;
+}
+
+bool ESP32Board::radioDFUStatus(char reply[]) {
+  gdfuTargetStatus(reply, 150);
   return true;
 }
 #endif

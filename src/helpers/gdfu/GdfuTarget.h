@@ -30,5 +30,8 @@ void gdfuTargetRun(const GdfuTargetBoardConfig& cfg, DisplayDriver* disp);   // 
 // Confirms a firmware that came by radio (cancels rollback). Call from loop(); it acts once,
 // after the firmware has been running for GDFU_TARGET_CONFIRM_MS.
 void gdfuTargetConfirmLoop();
+void gdfuTargetConfirmNow();        // confirm the running firmware now, if it is pending
+// One line: running/other OTA partition and state, and how the last radio update ended.
+void gdfuTargetStatus(char* out, size_t cap);
 
 #endif
