@@ -87,6 +87,7 @@ static const char* stateName(const esp_partition_t* p) {
     case ESP_OTA_IMG_VALID: return "VALID";
     case ESP_OTA_IMG_INVALID: return "INVAL";
     case ESP_OTA_IMG_ABORTED: return "ABORT";
+    case ESP_OTA_IMG_UNDEFINED: return "UNDEF";   // never set by an OTA update (USB install)
     default: return "?";
   }
 }

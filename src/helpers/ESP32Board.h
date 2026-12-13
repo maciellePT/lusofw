@@ -150,9 +150,7 @@ public:
     return "Generic ESP32";
   }
 
-  void reboot() override {
-    esp_restart();
-  }
+  void reboot() override;
 
   bool startOTAUpdate(const char* id, char reply[]) override;
 #ifdef LUSOFW_GDFU_TARGET
