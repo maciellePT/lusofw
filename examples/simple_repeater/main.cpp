@@ -2,6 +2,9 @@
 #ifdef LUSOFW_GDFU_PROXY
   #include <helpers/gdfu/GdfuProxy.h>
 #endif
+#ifdef LUSOFW_GDFU_TARGET
+  #include <helpers/gdfu/GdfuTarget.h>
+#endif
 #include <Mesh.h>
 
 #include "MyMesh.h"
@@ -92,6 +95,18 @@ void setup() {
   }
 #endif
 
+#ifdef LUSOFW_GDFU_TARGET
+  // "start gdfu" armed a reboot into the GDFU radio update target (ESP32).
+  if (gdfuTargetRequested()) {
+    static const GdfuTargetBoardConfig gdfu_tcfg = GDFU_TARGET_BOARD_CONFIG;
+  #ifdef DISPLAY_CLASS
+    gdfuTargetRun(gdfu_tcfg, &display);
+  #else
+    gdfuTargetRun(gdfu_tcfg, NULL);
+  #endif
+  }
+#endif
+
   if (!radio_init()) {
     MESH_DEBUG_PRINTLN("Radio init failed!");
     halt();
@@ -157,6 +172,9 @@ void setup() {
 }
 
 void loop() {
+#ifdef LUSOFW_GDFU_TARGET
+  gdfuTargetConfirmLoop();   // a firmware that came by radio is kept after 1 min up
+#endif
   // Handle Serial CLI
   int len = strlen(command);
   // `command` must stay NUL-terminated within its bounds. If it ever isn't,

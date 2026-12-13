@@ -216,7 +216,7 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
         strcpy(reply, "ERR: clock cannot go backwards");
       }
     } else if (memcmp(command, "start gdfu", 10) == 0) {
-      // GFSK radio firmware update (GDFU bootloader); "start ota" stays Bluetooth on a dual bootloader
+      // GFSK radio firmware update: GDFU bootloader on nRF52, GDFU target mode on ESP32
       if (!_board->startRadioDFU(reply)) {
         strcpy(reply, "Error: needs a GDFU bootloader");
       }
