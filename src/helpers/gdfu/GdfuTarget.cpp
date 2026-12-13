@@ -12,6 +12,7 @@
 #include <esp_task_wdt.h>
 #include <helpers/ui/DisplayDriver.h>
 
+#include "GdfuImageStream.h"
 #include "GdfuRadio.h"
 #include "GdfuTargetCore.h"
 
@@ -60,8 +61,8 @@ namespace {
 
 class EspTargetIO : public GdfuTargetIO {
 public:
-  EspTargetIO(GdfuRadio& r, DisplayDriver* d, int8_t led, uint32_t id, uint8_t profile)
-    : _radio(r), _disp(d), _led(led), _id(id), _profile(profile) {}
+  EspTargetIO(GdfuRadio& r, GdfuImageStream* st, DisplayDriver* d, int8_t led, uint32_t id, uint8_t profile)
+    : _radio(r), _stream(st), _disp(d), _led(led), _id(id), _profile(profile) { _writer.h = &_h; }
 
   uint32_t nowMs() override { return millis(); }
 
@@ -91,22 +92,22 @@ public:
     // Sequential writes: sectors are erased as data arrives, so START is answered at once.
     if (esp_ota_begin(_part, OTA_WITH_SEQUENTIAL_WRITES, &_h) != ESP_OK) { _h = 0; return false; }
     _open = true;
+    _stream->begin(_part->size, CONFIG_IDF_FIRMWARE_CHIP_ID);
     return true;
   }
   bool imageHeaderOk(const uint8_t* d, size_t n) override {
-    // esp_image_header_t: magic 0xE9 at 0, chip_id (u16 LE) at 12. Refuses nRF52 images and
-    // images built for another ESP32 chip before anything is written.
-    if (n < 24 || d[0] != 0xE9) return false;
-    uint16_t const chip = d[12] | (d[13] << 8);
-    return chip == CONFIG_IDF_FIRMWARE_CHIP_ID;
+    // Plain ESP image for this chip (refuses nRF52 images and other ESP32 chips), or a
+    // GDZ1 compressed image, whose plain header is checked before anything is written.
+    return _stream->header(d, n);
   }
   bool imageWrite(const uint8_t* d, size_t n) override {
-    return _open && esp_ota_write(_h, d, n) == ESP_OK;
+    return _open && _stream->write(d, n, _writer);
   }
   bool imageEnd() override {
     if (!_open) return false;
     _open = false;
-    return esp_ota_end(_h) == ESP_OK;   // verifies the ESP image (checksum, SHA-256)
+    if (!_stream->finish()) { esp_ota_abort(_h); return false; }
+    return esp_ota_end(_h) == ESP_OK;   // verifies the plain ESP image (checksum, SHA-256)
   }
   bool imageActivate() override { return _part && esp_ota_set_boot_partition(_part) == ESP_OK; }
   void imageAbort() override {
@@ -118,6 +119,7 @@ public:
 
 private:
   GdfuRadio& _radio;
+  GdfuImageStream* _stream;   // 43 KB (inflate state + 32 KB window), heap, target mode only
   DisplayDriver* _disp;
   int8_t _led;
   uint32_t _id;
@@ -125,6 +127,10 @@ private:
   const esp_partition_t* _part = nullptr;
   esp_ota_handle_t _h = 0;
   bool _open = false;
+  struct OtaWriter : GdfuImageWriter {
+    esp_ota_handle_t* h;
+    bool write(const uint8_t* d, size_t n) override { return esp_ota_write(*h, d, n) == ESP_OK; }
+  } _writer;
   const char* _state = "ADV";
   uint32_t _done = 0, _total = 0, _last_draw = 0;
   int8_t _rssi = 0;
@@ -162,7 +168,9 @@ void gdfuTargetRun(const GdfuTargetBoardConfig& cfg, DisplayDriver* disp) {
   GdfuRadioPins pins = { cfg.cs, cfg.reset, cfg.busy, cfg.dio1, cfg.rxen, cfg.reset_delay_ms,
                          cfg.sck, cfg.miso, cfg.mosi };
   static GdfuRadio radio(SPI, pins);
-  static EspTargetIO io(radio, disp, cfg.led, id, cfg.profile);
+  GdfuImageStream* stream = new GdfuImageStream();
+  if (!stream) esp_restart();
+  static EspTargetIO io(radio, stream, disp, cfg.led, id, cfg.profile);
   Serial.printf("GDFU target: id 0x%08lx, profile %u, board %u, slot %lu bytes\n", (unsigned long)id,
                 cfg.profile, cfg.board_id, (unsigned long)io.imageCapacity());
 
