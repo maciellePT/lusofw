@@ -1,0 +1,15 @@
+name: tmp build heltec v3 gdfu
+on: { push: { branches: [ci-build-heltec-v3] } }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install platformio
+      - run: cd test/gdfu_target && g++ -I../../src/helpers/gdfu test_target.cpp ../../src/helpers/gdfu/GdfuTargetCore.cpp -x c ../../src/helpers/gdfu/gdfu_frame.c -o t && ./t
+      - run: pio run -e Heltec_v3_repeater
+      - run: pio run -e Heltec_v3_companion_radio_ble
+      - uses: actions/upload-artifact@v4
+        with: { name: fw, path: .pio/build/Heltec_v3_repeater/firmware*.bin }
